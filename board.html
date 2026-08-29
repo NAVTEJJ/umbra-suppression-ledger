@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umbra — Architecture</title>
+<style>
+  :root{
+    --bg:#0d1117;--panel:#151c25;--line:#232e3b;--ink:#e6edf5;--dim:#93a4b3;
+    --hot:#e0a62e;--bad:#d9705c;--good:#5fae92;
+    --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:16px/1.5 var(--mono);padding:26px 32px 48px}
+  h1{font-size:22px;letter-spacing:.16em;text-transform:uppercase;margin:0 0 3px}
+  .sub{color:var(--dim);font-size:14px;margin-bottom:20px}
+
+  .panel{background:var(--panel);border:1px solid var(--line);padding:18px 20px;
+         margin-bottom:16px}
+  .panel h2{font-size:12px;letter-spacing:.13em;text-transform:uppercase;
+            color:var(--dim);margin:0 0 14px;font-weight:400}
+
+  svg{display:block;width:100%;height:auto;color:var(--ink)}
+  .b{fill:#0f151d;stroke:currentColor;stroke-width:1.4}
+  .b-hot{fill:none;stroke:var(--hot);stroke-width:2}
+  .b-sh{fill:none;stroke:var(--dim);stroke-width:1.4;stroke-dasharray:6 4}
+  .t{font-family:var(--mono);font-size:14px;fill:currentColor}
+  .ts{font-family:var(--mono);font-size:11.5px;fill:var(--dim)}
+  .th{font-family:var(--mono);font-size:12.5px;fill:var(--hot)}
+  .l{stroke:currentColor;stroke-width:1.4;fill:none}
+  .l-hot{stroke:var(--hot);stroke-width:1.8;fill:none}
+  .l-sh{stroke:var(--dim);stroke-width:1.4;fill:none}
+
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+        gap:1px;background:var(--line);border:1px solid var(--line)}
+  .col{background:var(--panel);padding:14px 16px}
+  .col h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+          color:var(--hot);margin:0 0 7px;font-weight:600}
+  .col p{margin:0;font-size:13.5px;color:var(--dim);line-height:1.55}
+
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+     font-weight:400}
+  td.k{white-space:nowrap;color:var(--hot)}
+  .no{color:var(--bad)}
+  .yes{color:var(--good)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<h1>Umbra</h1>
+<div class="sub">a suppression ledger, as a sidecar</div>
+
+<div class="panel">
+  <svg viewBox="0 0 900 430" role="img" aria-label="Candidate signals enter an attention router with a seven-slot budget. Seven are routed to an owner and produce outcomes; the rest flow into a shadow lane. When an outcome lands with a loss, backward attribution recalls the overlapping shadow signals, writes regret to a ledger, and the ledger returns regret-priced bids to the router on the next tick.">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#e0a62e"/></marker>
+      <marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="#93a4b3"/></marker>
+    </defs>
+
+    <rect class="b" x="16" y="160" width="140" height="76"/>
+    <text class="t"  x="86" y="190" text-anchor="middle">candidates</text>
+    <text class="ts" x="86" y="210" text-anchor="middle">ERP · CRM · claims</text>
+    <text class="ts" x="86" y="225" text-anchor="middle">alerts · agents</text>
+
+    <rect class="b" x="200" y="142" width="170" height="112"/>
+    <text class="t"  x="285" y="183" text-anchor="middle">your router</text>
+    <text class="ts" x="285" y="203" text-anchor="middle">unchanged</text>
+    <text class="th" x="285" y="228" text-anchor="middle">budget k = 7</text>
+
+    <rect class="b-hot" x="444" y="48" width="170" height="68"/>
+    <text class="t"  x="529" y="77" text-anchor="middle">7 routed</text>
+    <text class="ts" x="529" y="97" text-anchor="middle">named owner · expiry</text>
+
+    <rect class="b-sh" x="444" y="286" width="170" height="80"/>
+    <text class="t"  x="529" y="315" text-anchor="middle">shadow lane</text>
+    <text class="ts" x="529" y="334" text-anchor="middle">append-only log</text>
+    <text class="ts" x="529" y="349" text-anchor="middle">decay clock running</text>
+
+    <rect class="b" x="684" y="48" width="190" height="68"/>
+    <text class="t"  x="779" y="77" text-anchor="middle">outcome</text>
+    <text class="ts" x="779" y="97" text-anchor="middle">incident · denial · churn</text>
+
+    <rect class="b" x="684" y="170" width="190" height="76"/>
+    <text class="t"  x="779" y="199" text-anchor="middle">attribution</text>
+    <text class="ts" x="779" y="218" text-anchor="middle">window replay</text>
+    <text class="ts" x="779" y="233" text-anchor="middle">κ-overlap recall</text>
+
+    <rect class="b-hot" x="684" y="290" width="190" height="72"/>
+    <text class="t"  x="779" y="319" text-anchor="middle">regret ledger</text>
+    <text class="ts" x="779" y="339" text-anchor="middle">regret(type, latency)</text>
+
+    <line class="l" x1="156" y1="198" x2="192" y2="198" marker-end="url(#a)"/>
+    <text class="ts" x="174" y="189" text-anchor="middle">S_t</text>
+
+    <polyline class="l-hot" points="370,175 406,175 406,82 436,82" marker-end="url(#ah)"/>
+    <text class="th" x="412" y="140" text-anchor="start">routed</text>
+
+    <polyline class="l-sh" points="370,222 406,222 406,326 436,326" marker-end="url(#as)"/>
+    <text class="ts" x="412" y="252" text-anchor="start">suppressed ≈ 95%</text>
+
+    <line class="l" x1="614" y1="82" x2="676" y2="82" marker-end="url(#a)"/>
+    <text class="ts" x="645" y="73" text-anchor="middle">acts</text>
+
+    <line class="l" x1="779" y1="116" x2="779" y2="162" marker-end="url(#a)"/>
+    <text class="ts" x="787" y="144" text-anchor="start">loss booked</text>
+
+    <polyline class="l-sh" points="614,326 652,326 652,208 676,208" marker-end="url(#as)"/>
+    <text class="ts" x="646" y="252" text-anchor="end">recall</text>
+
+    <line class="l" x1="779" y1="246" x2="779" y2="282" marker-end="url(#a)"/>
+    <text class="ts" x="787" y="269" text-anchor="start">regret</text>
+
+    <polyline class="l-hot" points="779,362 779,400 285,400 285,262" marker-end="url(#ah)" stroke-dasharray="7 5"/>
+    <text class="th" x="532" y="391" text-anchor="middle">regret-priced bids · next tick</text>
+  </svg>
+</div>
+
+<div class="cols">
+  <div class="col">
+    <h3>Never in the critical path</h3>
+    <p>Writes are fire-and-forget. Umbra cannot delay a signal reaching a human.
+    An attention auditor that adds latency to attention is a self-defeating object.</p>
+  </div>
+  <div class="col">
+    <h3>Replay, not streaming</h3>
+    <p>Attribution runs off the log, batched and idempotent on outcome id.
+    The service can be down for an hour and lose nothing.</p>
+  </div>
+  <div class="col">
+    <h3>Degrades to identity</h3>
+    <p>Delete the dashed edge and you have exactly the router you had before,
+    plus an audit trail. Unpriced types fall back to your own ordering, never to zero.</p>
+  </div>
+</div>
+
+<div class="grid2" style="margin-top:16px">
+  <div class="panel">
+    <h2>Estimator ladder</h2>
+    <table>
+      <tr><th>tier</th><th>method</th><th>needs</th></tr>
+      <tr><td class="k">T0</td><td>difference in means</td><td>nothing — biased, labelled</td></tr>
+      <tr><td class="k">T1</td><td>matched on type + merit</td><td>selection runs through merit</td></tr>
+      <tr><td class="k">T2</td><td>2SLS on tick congestion</td><td class="no">not built — on this board</td></tr>
+      <tr><td class="k">T−</td><td>bound, or nothing</td><td>either arm too thin</td></tr>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Built today vs designed</h2>
+    <table>
+      <tr><th>component</th><th>state</th></tr>
+      <tr><td>API · multi-tenant store · isolation</td><td class="yes">running</td></tr>
+      <tr><td>attribution · ledger · bid table</td><td class="yes">running</td></tr>
+      <tr><td>fleet prior (flat average)</td><td class="yes">running</td></tr>
+      <tr><td>hierarchical shrinkage on the prior</td><td class="no">designed</td></tr>
+      <tr><td>shadow → advisory → enforcing ladder</td><td class="no">designed</td></tr>
+      <tr><td>full CFR solver · T2</td><td class="no">designed</td></tr>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>

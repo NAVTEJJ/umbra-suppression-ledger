@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umbra Console</title>
+<style>
+  :root{
+    --bg:#0d1117;--panel:#151c25;--line:#232e3b;--ink:#e6edf5;--dim:#8496a6;
+    --hot:#e0a62e;--bad:#d9705c;--good:#5fae92;
+    --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--mono);
+       padding:22px 26px 60px}
+  h1{font-size:20px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 2px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:22px}
+  .sub a{color:var(--hot)}
+
+  .panel{background:var(--panel);border:1px solid var(--line);padding:14px 16px;
+         margin-bottom:18px}
+  .panel h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;
+            color:var(--dim);margin:0 0 12px;font-weight:400}
+
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input{background:#0f151d;border:1px solid var(--line);color:var(--ink);
+        font:13px var(--mono);padding:7px 10px;min-width:340px;flex:1}
+  input:focus{outline:none;border-color:var(--hot)}
+  button{background:#1d2731;color:var(--ink);border:1px solid var(--line);
+         font:13px var(--mono);padding:7px 14px;cursor:pointer}
+  button:hover{border-color:var(--hot);color:var(--hot)}
+  button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+         gap:1px;background:var(--line);border:1px solid var(--line)}
+  .stat{background:var(--panel);padding:11px 13px}
+  .stat .k{color:var(--dim);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .stat .v{font-size:23px;margin-top:3px;font-variant-numeric:tabular-nums}
+
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid var(--line);
+        white-space:nowrap}
+  th{color:var(--dim);font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+     font-weight:400}
+  td.n{text-align:right;font-variant-numeric:tabular-nums;padding-right:18px}
+  .tag{padding:1px 6px;border:1px solid var(--line);font-size:11px}
+  .tag.own{color:var(--good);border-color:#2c5c4c}
+  .tag.fleet{color:var(--hot);border-color:#5c4620}
+  .tag.none,.tag.T-{color:var(--bad);border-color:#5c3128}
+  .note{color:var(--dim);font-size:12px;white-space:normal}
+  .err{color:var(--bad)}
+  .ok{color:var(--good)}
+  .scroll{overflow-x:auto}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<h1>Umbra Console</h1>
+<div class="sub">suppression ledger as a service &middot; <a href="/docs">API docs</a></div>
+
+<div class="panel">
+  <h2>Tenant</h2>
+  <div class="bar">
+    <input id="key" placeholder="X-Umbra-Key  (umb_...)" autocomplete="off">
+    <button id="load">load</button>
+    <button id="rebuild">rebuild ledger</button>
+    <span id="who" class="note"></span>
+  </div>
+</div>
+
+<div class="panel" id="statsPanel" hidden>
+  <h2>This tenant</h2>
+  <div class="stats" id="stats"></div>
+</div>
+
+<div class="grid2">
+  <div class="panel scroll" id="bidsPanel" hidden>
+    <h2>Bid table &mdash; what a slot is worth</h2>
+    <table id="bids"></table>
+  </div>
+  <div class="panel scroll" id="ledgerPanel" hidden>
+    <h2>Suppression ledger</h2>
+    <table id="ledger"></table>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="panel scroll">
+    <h2>Fleet</h2>
+    <table id="tenants"></table>
+  </div>
+  <div class="panel scroll">
+    <h2>Shared prior &mdash; types and magnitudes only, never content</h2>
+    <table id="fleet"></table>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const inr = n => (n === null || n === undefined) ? "—"
+  : "₹" + Math.round(n).toLocaleString("en-IN");
+
+async function api(path, opts){
+  const key = $("key").value.trim();
+  const r = await fetch(path, Object.assign({headers: key ? {"X-Umbra-Key": key} : {}}, opts || {}));
+  if (!r.ok){
+    // the raw body is {"detail":"..."} - fine in a terminal, useless on a projector
+    const msg = r.status === 401 ? "that key isn't recognised — check demo_keys.txt"
+              : r.status === 404 ? "not found"
+              : "server error (" + r.status + ")";
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+function rows(node, head, data, cells, empty){
+  const body = data.length
+    ? data.map(d => "<tr>" + cells(d).join("") + "</tr>").join("")
+    : `<tr><td class="note" colspan="${head.length}">${empty || "nothing yet"}</td></tr>`;
+  node.innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" + body;
+}
+
+async function loadPublic(){
+  const ts = await api("/v1/tenants");
+  rows($("tenants"), ["tenant", "vertical", "signals", "suppressed", "outcomes", "loss"], ts,
+    t => [`<td>${t.name}</td>`, `<td class="note">${t.vertical || "—"}</td>`,
+          `<td class="n">${t.signals.toLocaleString("en-IN")}</td>`,
+          `<td class="n">${t.suppressed.toLocaleString("en-IN")}</td>`,
+          `<td class="n">${t.outcomes}</td>`, `<td class="n">${inr(t.loss)}</td>`],
+    "no tenants yet — run seed_demo.py");
+
+  const f = await api("/v1/fleet");
+  const fr = Object.entries(f).map(([k, v]) => ({type: k, ...v}));
+  rows($("fleet"), ["type", "pooled regret", "tenants"], fr,
+    r => [`<td>${r.type}</td>`, `<td class="n">${inr(r.est)}</td>`,
+          `<td class="n">${r.tenants}</td>`],
+    "no priced types yet — the fleet learns once a tenant books its first losses");
+}
+
+async function loadTenant(){
+  const who = $("who");
+  if (!$("key").value.trim()){ who.className = "err"; who.textContent = "paste an api key"; return; }
+  try {
+    const s = await api("/v1/stats");
+    who.className = "ok";
+    who.textContent = s.tenant.name + "  ·  " + s.tenant.tenant_id;
+    $("statsPanel").hidden = false;
+    $("stats").innerHTML = [
+      ["signals seen", s.signals.toLocaleString("en-IN")],
+      ["suppressed", s.suppressed.toLocaleString("en-IN")],
+      ["outcomes", s.outcomes],
+      ["loss booked", inr(s.loss)],
+    ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+    const b = await api("/v1/bids");
+    $("bidsPanel").hidden = false;
+    rows($("bids"), ["type", "bid", "source", "tier", "note"], b,
+      r => [`<td>${r.type}</td>`, `<td class="n">${inr(r.bid)}</td>`,
+            `<td><span class="tag ${r.source}">${r.source}</span></td>`,
+            `<td>${r.tier}</td>`, `<td class="note">${r.note || ""}</td>`]);
+
+    const l = await api("/v1/ledger");
+    $("ledgerPanel").hidden = false;
+    rows($("ledger"), ["type", "tier", "regret", "routed", "supp", "note"], l.rows,
+      r => [`<td>${r.tid}</td>`,
+            `<td><span class="tag ${r.tier === "T-" ? "T-" : "own"}">${r.tier}</span></td>`,
+            `<td class="n">${r.est === null ? (r.hi ? "≤ " + inr(r.hi) : "unmeasurable") : inr(r.est)}</td>`,
+            `<td class="n">${r.n_routed}</td>`, `<td class="n">${r.n_supp}</td>`,
+            `<td class="note">${r.note}</td>`],
+      "no ledger yet — this tenant hasn't sent any signals, so there is nothing "
+      + "to price. Its bids above are borrowed from the fleet.");
+  } catch (e) {
+    who.className = "err";
+    who.textContent = e.message;
+    ["statsPanel", "bidsPanel", "ledgerPanel"].forEach(p => $(p).hidden = true);
+  }
+}
+
+$("load").onclick = loadTenant;
+$("key").onkeydown = e => { if (e.key === "Enter") loadTenant(); };
+$("rebuild").onclick = async () => {
+  try { await api("/v1/rebuild", {method: "POST"}); await loadTenant(); await loadPublic(); }
+  catch (e) { $("who").className = "err"; $("who").textContent = e.message; }
+};
+
+loadPublic();
+setInterval(loadPublic, 4000);
+</script>
+</body>
+</html>
